@@ -1,219 +1,91 @@
-# 尋跡 1928　Trace 1928
+# 尋跡 1928
 
-**讓台大老照片開口說話的 AI Agent**
+[進入 3D 校園](https://ntu-challengers.pages.dev/)　／　[編輯 NPC 與史料](Readme/NPC與史料.md)　／　[測試及發布操作](Readme/更新與發布.md)　／　[早期 Agent 研究](Agent原型.md)
 
-115-1 NTU Challengers【個別型提案】
+從校門走到傅鐘，向虛構的學長提問，再替他讀一塊碑。遊戲用固定規則核對任務，保留不需金鑰的劇本路線。選擇自由對話後，玩家瀏覽器會將角色設定、相關資料與對話直接送到 Anthropic，使用玩家自己的 Claude API 額度。
 
----
+## 從哪裡開始改？
 
-> **狀態：骨架完成，首批官方語料已入庫。**
-> 八個工具、agent loop、RAG、動畫降級鏈、Gradio 介面皆已可運行，煙霧測試 39/39 通過。
-> **語料庫目前有 3 個檔、11 個 chunk，全部來自臺大官方來源且已標記 `verified: true`**
-> （臺大訪客中心、臺大官方校史、臺大校史館官網）。未查證的部分仍刻意留白，
-> 理由見下方〈語料庫的收錄原則〉。
->
-> 本 repo 的本機 git 版本控制建立於 **2026/09/07**，首次 commit 時間戳
-> `2026-09-07 02:40:27 +0800` 可供查核專案起始時間
-> （計畫規定：專案限定為 2026/09/07 以後執行之課外活動）。
+| 想做的事 | 在 main 開啟 | 驗收時看什麼 |
+|---|---|---|
+| 核對新的傅鐘史料 | [傅鐘資料](website/content/history/fuzhong.json) | 史料卡及學長的回答限制 |
+| 改學長的語氣 | [人設](website/content/npc/bell_senior/persona.md)、[規則](website/content/npc/bell_senior/rules.md) | AI 模式的追問與年代範圍 |
+| 改劇本與照片線索 | [固定對話](website/content/dialogue)、[任務](website/content/quests) | 劇本模式，分別試答對和答錯 |
+| 修改操作與關卡 | [遊戲程式](website/game) | 開發版及打包版各跑一次 |
+| 更新模型或音訊 | [素材處理方式](Readme/更新與發布.md#素材更新) | 核對 R2 變更檔及實際載入 |
 
----
+## 一個儲存庫，兩個工作目錄
 
-## 這是什麼
-
-在台大校園的地標掃 QR Code，喚醒一個設定為當年學生的 AI Agent。它會讓該地點的老照片動起來，用第一人稱跟你聊那個年代的校園生活——然後**主動請你走去下一個地標**，而且在你抵達掃碼時**記得你剛剛問過什麼**。
-
-最後這件事是本專案與一般 Chatbot 的根本差異：**它會改變你的實體行動路徑。**
-
----
-
-## 空間範圍：黃金三角 × 三個年代
-
-    傅鐘 ──2min── 舊總圖（校史館） ──3min── 舊文學院
-    1960–70s        1950s                  帝大 1930s
-      └──────────────4min────────────────────┘
-
-**不做全校地圖。** 三個地標已足以驗證空間主動性的技術可行性，同時把單人四個月的開發負擔控制在可完成範圍。
-
-**走空間就是走時間。** 三個地標分屬三個年代，所以順著這條路走，就是從 1970 年代一路回溯到台大創校的 1928 年——**動線的物理方向就是敘事的時間方向**，這正是「尋跡」的字面意思。
-
-這讓 State Handoff 從「記得你問過什麼」升級為**跨世代的對話**：
-
-> 「你剛剛在總圖跟人聊過？他大概沒告訴你，那棟樓在他來之前是什麼樣子。」
-
-新地標的 Agent 不只繼承記憶，還**知道前一位不知道的事**。技術複雜度不變——就是三份人設檔案而非一份。
-
----
-
-## 架構
-
-    ┌─────────────────────────────────────────────┐
-    │   Plan ──► Act ──► Observe ──► Replan ──────┤
-    │             │                               │
-    │             ├─ 感知  locate_landmark        │
-    │             ├─ 知識  retrieve_archive       │
-    │             │        verify_claim           │
-    │             ├─ 生成  animate_photo          │
-    │             ├─ 記憶  update_visitor_state   │
-    │             └─ 空間  calculate_distance     │
-    │                      generate_cliffhanger   │
-    │                      verify_arrival         │
-    └─────────────────────────────────────────────┘
-
-### 三個設計決策
-
-**幻覺控制採架構性隔離。** 人設層（個人敘事，可自由發揮）與事實層（史實斷言，必須有檢索出處）在系統設計上分屬不同處理路徑。檢索不到時 Agent 用人設說「這我倒沒印象了」，而非編造。詳見 [`agents/system_prompt.md`](agents/system_prompt.md)。
-
-**動態影像採可抽換後端，且保底方案零成本。** `commercial_api` → `liveportrait` → `kenburns_2_5d` 逐級降級，最後一級為純 CPU 的單目深度估計 + 視差運鏡，無外部依賴、必然可用。**保證專案在任何情況下都有動態成果。**
-
-**素材授權不依賴外部核可。** 三層供給，MVP 僅依賴 Tier 0 公共領域與明確 CC 授權素材。館藏授權列為加分項。詳見 [`docs/LICENSING.md`](docs/LICENSING.md)。
-
----
-
-## 目錄導覽
-
-| 路徑 | 內容 |
-|---|---|
-| [`agents/`](agents/) | Agent 提示詞、人設定義、工具規格 |
-| `src/agent/` | Agent 主迴圈、工具實作、訪客狀態 |
-| `src/rag/` | 語料 ingest、ChromaDB 儲存、檢索 |
-| `src/animate/` | 動態影像後端（三級降級） |
-| `src/spatial/` | 地標圖、距離計算、跨地標交接 |
-| `src/app/` | Gradio 介面 |
-| `data/archive/` | 照片與 metadata（含授權欄位） |
-| `data/corpus/` | 校史語料 |
-| `data/landmarks/` | 地標定義、隱藏密碼、QR 對應 |
-| `eval/` | 50 題校史 QA 評測集 |
-| [`docs/`](docs/) | findings、report、授權盤點表 |
-
-### 提示詞文件
-
-- [`agents/system_prompt.md`](agents/system_prompt.md) — 系統提示詞主檔，含 A 類／B 類分野規則與跨世代交接
-- [`agents/tool_specs.md`](agents/tool_specs.md) — 八項工具的 JSON schema、設計說明，以及為什麼第九項記錄工具改為自動埋點
-- [`agents/persona_construction_method.md`](agents/persona_construction_method.md) — 人設建構方法論與倫理界線
-
-**三份人設**（依地標載入）
-
-| 地標 | 年代 | 檔案 | 設計上要注意的地方 |
-|---|---|---|---|
-| 傅鐘 | 1960–70s | [`persona_1970s_student.md`](agents/persona_1970s_student.md) | 多數使用者的入口，demo 品質最關鍵；**政治敏感度最高**，有專節約束 |
-| 舊總圖 | 1950s | [`persona_1950s_literature_student.md`](agents/persona_1950s_literature_student.md) | 中間站，兩邊都要接得住 |
-| 舊文學院 | 帝大 1930s | [`persona_1930s_taihoku_student.md`](agents/persona_1930s_taihoku_student.md) | 尋跡的終點＝時間的起點；**語言設定需公開揭露** |
-
----
-
-## 快速開始
-
-Windows / PowerShell：
-
-```powershell
-$env:PYTHONUTF8 = '1'
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-py -m pip install -r requirements.txt
-
-# 煙霧測試：不需要 API 金鑰，驗證除了 LLM 呼叫以外的每一個環節
-py eval\test_smoke.py
-
-# 啟動介面（需要金鑰：複製 .env.example 為 .env 填 TRACE1928_ANTHROPIC_API_KEY；
-# 或設 ANTHROPIC_API_KEY、或先跑過 `ant auth login`）
-py -m src.app
+```text
+Trace1928/
+├─ 01_開發區/                      Git main，日常開發從這裡開始
+│  ├─ README.md、Readme/           合作與更新說明
+│  ├─ website/
+│  │  ├─ content/                  Markdown 人設、JSON 史料和故事
+│  │  ├─ game/                     AI 接口、Three.js、角色、任務判斷
+│  │  ├─ assets/                   首頁圖片
+│  │  ├─ tools/serve.py            開發伺服器
+│  │  └─ index.html
+│  ├─ tools/                       打包、輸出、檢查和 Git 發布
+│  ├─ launchers/                   操作入口範本
+│  └─ agents/、data/、src/、eval/   早期 Python Agent 與實驗
+├─ 02_本機測試區/                  本機生成
+│  ├─ current/website/             含素材的測試版
+│  ├─ current/reports/             來源指紋、貼圖與檔案清單
+│  ├─ previous/                    前一次打包
+│  └─ exports/時間戳/              分流後的 Pages 與 R2
+├─ 03_正式發布區/
+│  ├─ Pages/                       Git web-release，只放可公開的網站
+│  ├─ R2/                          models、textures、audio
+│  └─ R2-changes.json              待上傳及已停用的素材路徑
+├─ 04_工具與來源/                  維護者本機的資料夾連結
+├─ 05_版本備份/                    先前發布檔、R2 基準
+└─ 01 至 06 的批次檔               在此執行，不必切換 Git 分支
 ```
 
-> 含中文的 `.ps1` 腳本請存為 **UTF-8 with BOM**，否則 PowerShell 5.1 會讀成亂碼。
+**main 保存開發來源，web-release 保存可直接部署的成品。** 兩者檔案結構不同，請勿把兩個分支整支互相合併。協作者從 main 開工作分支，審查後合回 main。發布者以打包結果更新 [web-release](https://github.com/derek1403/Trace-1928_spatial-NTU-alumni-agent/tree/web-release)。只有推送正式分支會更新正式站。勿將私人訪談、帳戶資訊、API 金鑰或未獲公開授權的素材提交到任何公開分支。
 
-### 評測
+## 開發者如何發布
 
-```powershell
-py eval\run_eval.py --type trap     # 幻覺率：陷阱題
-py eval\run_eval.py                 # 全部
+```text
+修改 main/website ──────────┐
+Blender 匯出 GLB ───────────┴─ 本機開發 8765
+                                ↓
+                          打包、校驗、預覽 8770
+                                ↓
+                   確認 main 已提交並推送，準備上傳
+                         ┌──────┴──────┐
+                   新增或變更素材       網站程式及內容
+                         ↓              ↓
+                   先上傳至 R2     推送 web-release
+                                        ↓
+                              Cloudflare Pages 自動部署
+                                        ↓
+                                比對正式站與本機清單
 ```
 
-### 設定
+## 玩家開啟網址後
 
-以 `TRACE1928_*` 環境變數覆寫，見 [`.env.example`](.env.example) 與 [`src/config.py`](src/config.py)。
-常用的是 `TRACE1928_EFFORT`（對話用 `medium`，跑評測時調 `high`）
-與 `TRACE1928_RETRIEVER`（`bm25` 預設 / `chroma`）。
+```text
+瀏覽器 ── 網頁、遊戲 JS、角色 Markdown 和 JSON ── Pages 既有部署
+   ├──── 模型、貼圖、音訊 ── Worker 檢查路徑 ── GAME_MEDIA ── R2
+   └──── 自由提問 ── Anthropic Messages API ── 逐段顯示回答
+```
 
----
+Pages 專案叫 ntu-challengers，R2 儲存桶叫 ntu-challengers-assets。Worker 透過綁定名稱 GAME_MEDIA 存取桶內允許供應的檔案。R2 關閉整桶公開存取，已列入清單的遊戲資源仍可從正式站讀到。GitHub 參與發布，玩家載入的是已發布的版本。
 
-## 語料庫的收錄原則
+## 第一次在 Windows 建立工作區
 
-**只放查得到出處的內容，查不到的就留空。**
+在一個空白的 Trace1928 資料夾中開啟 PowerShell。需要 Git、Python 3.11 以上，背景瀏覽器驗收另需 Chrome。
 
-本專案的核心主張是「Agent 不編造史實」。如果連語料庫本身都塞入未經查證的內容，
-整個主張就自我推翻了。因此 `data/corpus/` 的每一則語料都必須標註 `source` 與
-`verified` 兩個欄位。
+```powershell
+git clone -b main https://github.com/derek1403/Trace-1928_spatial-NTU-alumni-agent.git 01_開發區
+git clone -c core.autocrlf=false --single-branch -b web-release https://github.com/derek1403/Trace-1928_spatial-NTU-alumni-agent.git 03_正式發布區/Pages
+py -3 -m pip install -r 01_開發區/tools/requirements.txt
+py -3 -X utf8 01_開發區/tools/setup_local.py
+py -3 -X utf8 01_開發區/tools/get_audio.py
+```
 
-### 目前已收錄（全部為臺大官方來源，`verified: true`）
+正式發布者才需要第二個 clone。音訊從公開站下載並核對雜湊，既有檔案會保留。完整建模來源須另外向維護者取得，請把 blender_test 放在 Trace1928 旁，或設定 TRACE_MODELS 指向含 ntu 與 video2building 的目錄。取得原始模型前可以先編輯文字並執行內容檢查，或直接體驗公開站。04 的本機連結只為方便瀏覽，工具不依賴這些連結。
 
-| 檔案 | 來源 | 內容 |
-|---|---|---|
-| `fuzhong_official.md` | 臺大訪客中心「5.傅鐘」 | 傅鐘來歷、敲響次數演變、碑文出處待查、年代區別 |
-| `ntu_history_official.md` | 臺大官方「臺大校史」 | 帝大創校 1928、初設學部、戰後改制 |
-| `zongtu_official.md` | 臺大校史館官網 | 舊總圖**起造**於 1929、校史館位於舊總圖二樓、2005 年開館、導覽為預約制 |
-
-共 **11 個 chunk**（由 `ingest.py` 實際載入計得，非手算 —— 過短的段落會併入前一段）。
-
-> 🎯 **最有價值的一則**：臺大官方頁面自己寫「只是此言尚待查找出處」——
-> 連臺大都沒查到傅鐘那句名言的來源。使用者最常問的那一題，正確答案是「查不到」。
-> 這是本專案防幻覺設計的最佳示範素材。
-
-### 仍刻意留白的部分
-
-`data/landmarks/landmarks.json` 中 `verified: false` 的欄位（舊文學院落成年份、
-舊總圖**完工**年份、文政學部科系結構等）都尚未查證，**不以推測填補**。
-
-⚠️ 一個容易滑過去的例子：官方寫舊總圖「**起造**於 1929 年」，那是動工年，**不是落成年**。
-完工年份官方未載明，所以語料與人設都不得說「1929 年落成」。
-
-**查不到時系統的行為是正確的**：Agent 會回答「這我倒沒印象」，而不是編一個答案。
-這是 A 類規則在運作，不是壞掉。
-
-要測檢索管線本身而不依賴真實史料，用 `eval/fixtures/corpus/` 的虛構語料 ——
-內容全為架空，永遠不會被誤認為真實校史。
-
----
-
-## 實作與原始規格的差異
-
-| 項目 | 規格 | 實作 | 為什麼 |
-|---|---|---|---|
-| 工具數 | 9 個模型工具 | **8 個模型工具 + 1 個自動埋點** | `log_visitor_interest` 與 `update_visitor_state` 職責重疊；更關鍵的是它會污染評鑑指標 6（自主工具呼叫次數）—— 那正是我們要拿來當證據的數字 |
-| 檢索 | ChromaDB | **BM25 預設**，Chroma 可選 | 零相依、離線可跑、啟動即用。語料量長大再切換 |
-| `animate_photo` 的 backend | 模型參數 | 由系統的降級鏈決定 | 少一個模型可能填錯的參數；後端選擇是實作細節，不是敘事決策 |
-
----
-
-## 執行期程
-
-| 期程 | 里程碑 |
-|---|---|
-| 9/10–9/12 | 傅鐘單點端到端打通（RAG → agent loop → Ken Burns 動畫 → Gradio） |
-| 10 月 | 擴充黃金三角三節點、State Handoff、LivePortrait、50 題評測集 |
-| 11 月 | `verify_claim` 上線、幻覺率優化、ARG 解謎機制、公開部署 |
-| 12 月上旬 | 校園實測 N=15（SUS + 前後測 + 半結構式訪談） |
-| 12 月中旬 | 成果繳交 |
-
----
-
-## 評鑑指標
-
-| # | 指標 | 目標 |
-|---|---|---|
-| 1 | 幻覺率 | < 5% |
-| 2 | SUS 可用性量表 | > 68 |
-| 3 | 解謎成功率（情境式行為反饋） | > 70% |
-| 4 | 平均對話輪數 | > 6 |
-| 5 | 下一地標推薦採納率 | > 50% |
-| 6 | 每會話自主工具呼叫次數 | > 3 |
-| 7 | 半結構式訪談 | 15 份完成編碼 |
-
-指標 3 值得一提：`verify_arrival` 的隱藏密碼**需綜合兩個地標的歷史知識才能推得**，因此它同時是遊戲機制與評測工具——**測驗內建於體驗，受測者無感地被評估**，避開了「問卷干擾沉浸感」的經典難題。
-
----
-
-## 授權
-
-程式碼採 **MIT License**。
-
-`data/archive/` 中的歷史照片**不適用** MIT，各依其原始授權條款，逐張登錄於 [`docs/LICENSING.md`](docs/LICENSING.md)。
+早期 Python 系統的安裝說明與歷史指標另見 [Agent 原型](Agent原型.md)。該文件記載早期規劃，無法代表目前網頁版的執行方式。

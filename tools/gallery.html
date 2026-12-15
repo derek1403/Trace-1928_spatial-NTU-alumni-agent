@@ -1,0 +1,37 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>臺大校園｜發布檢查</title>
+<style>
+body{background:#f6f5ef;color:#193833;margin:0 auto;padding:3vw;max-width:1350px;font:16px/1.6 system-ui}small{color:#54665e}h1{margin:0}header{background:#143d38;color:white;padding:24px;border-radius:12px}header a{color:#f1ce84}summary{cursor:pointer}nav{padding:12px 0;display:flex;flex-wrap:wrap;gap:8px;position:sticky;top:0;background:#f6f5ef}input,select,button{font:inherit;padding:7px;border:1px solid #bbc7be;background:white;border-radius:6px}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}article{padding:12px;background:white;border-radius:9px;overflow-wrap:anywhere}img{background:#eceee9;object-fit:contain;width:100%;height:148px}b{display:block}td{padding-right:16px}em{color:#a94e1c;font-style:normal}label{display:block}button{cursor:pointer}footer{padding:16px 0}
+</style>
+<header><h1>臺大校園 · 發布檢查</h1><p id="stats"></p><details><summary>模型容量變化</summary><table id="sizes"><tr><th>模型</th><th>原始</th><th>壓縮後，另計共用貼圖</th></tr></table></details>
+<a href="textures.csv">貼圖清單 CSV</a>　<a href="manifest.json">完整檔案及雜湊值</a></header>
+<nav><input id="q" placeholder="搜尋貼圖、模型或 SHA"><select id="filter"><option value="all">全部貼圖</option><option value="shared">共用貼圖</option><option value="ground">地面、石材候選</option><option value="big">原圖超過 1024 px</option><option value="similar">相似候選並排</option><option value="marked">已勾選待修</option></select><button id="save">匯出待修清單</button><span id="count"></span></nav>
+<small>依原始大小排序。相似度只看縮圖色差，未自動替換。勾選只保留在本頁，關閉前請匯出。</small><main></main>
+<script>
+const data=/*DATA*/, rows=data.textures, $=id=>document.getElementById(id),mb=b=>(b/1e6).toFixed(2)+' MB';
+$('stats').textContent=mb(data.original)+' → '+mb(data.total)+'　節省 '+((1-data.total/data.original)*100).toFixed(1)+'%　｜　'+rows.length+' 張獨立貼圖，'+rows.filter(t=>t.shared).length+' 張共用';
+for(const m of data.models){let tr=$('sizes').insertRow();for(const s of [m.path.split('/').pop(),mb(m.source),mb(m.download)])tr.insertCell().textContent=s}
+const picked=new Set(),main=document.querySelector('main'),key=t=>t.uses.flat().join(' ')+' '+t.id;
+function card(t,a){
+ let im=new Image();im.loading='lazy';im.src='thumb/'+t.id+'.webp';im.alt=t.uses[0][1];a.append(im);
+ let l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=picked.has(t);
+ c.onchange=()=>{c.checked?picked.add(t):picked.delete(t);if($('filter').value==='marked')draw();else count()};
+ l.append(c,t.uses[0][1]||t.id.slice(0,12));a.append(l);
+ let s=document.createElement('small');s.textContent=t.width+'×'+t.height+' → '+t.output.join('×')+' · '+Math.ceil(t.size/1000)+' KB';a.append(s);
+ let b=document.createElement('div');b.textContent=t.uses.map(u=>u.join(' / ')).join('、');a.append(b);
+ if(t.shared){let e=document.createElement('em');e.textContent='共用 × '+t.uses.length;a.append(e)}
+}
+function count(){$('count').textContent=main.children.length+' 筆　已選 '+picked.size}
+function draw(){
+ main.replaceChildren();let mode=$('filter').value,q=$('q').value.toLowerCase(),seen=new Set();
+ for(const t of [...rows].sort((a,b)=>b.source-a.source)){
+ let other=rows[t.near],pair=mode==='similar';
+ if(!key(t).toLowerCase().includes(q)&&!(pair&&key(other).toLowerCase().includes(q)))continue;
+ if(mode==='shared'&&!t.shared||mode==='ground'&&t.group!=='ground'||mode==='big'&&Math.max(t.width,t.height)<=1024||mode==='marked'&&!picked.has(t))continue;
+ if(pair&&(t.error>12||seen.has(other.id+t.id)))continue;
+ seen.add(t.id+other.id);let a=document.createElement('article');card(t,a);if(pair){a.append(document.createElement('hr'));card(other,a)}main.append(a)
+ }count()
+}
+$('q').oninput=$('filter').onchange=draw;
+$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([[...picked].map(key).join('\n')],{type:'text/plain;charset=utf-8'}));a.download='待修貼圖.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};draw();
+</script></html>
+

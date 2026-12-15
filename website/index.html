@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>尋跡 1928 · 椰林大道</title>
+<meta name="description" content="從臺大校門口走到傅鐘的瀏覽器 3D 遊戲。可直接遊玩，或用自己的 Claude API 金鑰和 AI 重現的老校友聊天。">
+<meta name="theme-color" content="#1d2125">
+<link rel="stylesheet" href="game/game.css">
+<script>
+  // Opened by double-clicking index.html: browsers will not run the game's modules from file://
+  if (location.protocol === 'file:') document.documentElement.classList.add('file');
+</script>
+<script type="importmap">
+  { "imports": { "three": "./game/vendor/three/three.module.js", "three/addons/": "./game/vendor/three/addons/" } }
+</script>
+<script type="module">
+if(location.protocol!=='file:') import('./game/main.js').catch(error=>{
+  console.error(error);
+  const notice=document.createElement('p');
+  notice.style.cssText='position:fixed;inset:12% 8% auto;z-index:99999;background:#fff;color:#502020;padding:24px';
+  notice.textContent='遊戲載入失敗，請重新整理或檢查內容檔。'+error.message;
+  document.body.append(notice);
+});
+</script>
+</head>
+<body>
+
+<canvas id="scene" tabindex="0" hidden></canvas>
+
+<!-- ============ home: two entrances ============ -->
+<main id="home">
+  <div class="hero" aria-hidden="true"></div>
+  <div class="home-inner">
+    <header class="brand">
+      <p class="kicker">NTU Challengers · 尋跡 1928</p>
+      <h1 id="gameTitle">尋跡 1928 · 椰林大道</h1>
+      <p class="tagline">從臺大校門口出發，沿著椰林大道走到傅鐘，聽一位老校友說他那個年代。</p>
+      <span class="ver" id="gameVersion">原型</span>
+    </header>
+
+    <div id="fileWarning" class="file-warning">
+      <b>請不要直接雙擊 index.html。</b>瀏覽器不讓本機檔案載入遊戲程式。請雙擊這個資料夾裡的 <code>start.bat</code>，它會開一個本機伺服器並自動打開遊戲。
+    </div>
+
+    <section class="entrances">
+      <article class="entry">
+        <span class="tag">不需要金鑰</span>
+        <h2>直接遊玩</h2>
+        <p>從校門口走到傅鐘，和照著史料寫好的學長聊幾句。適合第一次來、或只想走走看的人。</p>
+        <button id="btnPlay" class="btn primary" type="button">開始遊玩</button>
+      </article>
+
+      <article class="entry ai">
+        <span class="tag">用你自己的 Claude API 金鑰</span>
+        <h2>輸入 API 金鑰</h2>
+        <p>到了傅鐘，學長改由 Claude 即時扮演：想問什麼都可以，但他只說史料寫過的事，也不會假裝自己是真人。</p>
+        <button id="btnKey" class="btn" type="button">輸入金鑰</button>
+        <form id="keyForm" class="key-form" hidden autocomplete="off">
+          <label for="keyInput">Claude API 金鑰</label>
+          <input id="keyInput" type="password" placeholder="sk-ant-…" spellcheck="false" autocomplete="off">
+          <div class="row">
+            <label class="check"><input id="keyShow" type="checkbox"> 顯示</label>
+            <label class="check"><input id="keyRemember" type="checkbox"> 在這台電腦記住</label>
+          </div>
+          <label for="keyModel">模型</label>
+          <select id="keyModel"></select>
+          <p class="note">金鑰只存在你的瀏覽器，直接送到 Anthropic（api.anthropic.com），不經過任何其他伺服器。每則對話用你的帳戶計費；沒勾「記住」的話，關掉分頁就會忘記。</p>
+          <div class="row">
+            <button id="keyGo" class="btn primary" type="submit">檢查並開始</button>
+            <button id="keyCancel" class="btn ghost" type="button">取消</button>
+            <button id="keyAnyway" class="btn ghost" type="button" hidden>仍要開始</button>
+          </div>
+          <p id="keyStatus" class="status" role="status" aria-live="polite"></p>
+        </form>
+      </article>
+    </section>
+
+    <section class="how" aria-label="操作">
+      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動</span>
+      <span><kbd>拖曳滑鼠</kbd> 轉視角（第一人稱直接移動滑鼠）</span>
+      <span><kbd>Shift</kbd> 跑步（馬路上更快）</span>
+      <span><kbd>E</kbd> 對話／調查／進出建築</span>
+      <span><kbd>M</kbd> 地圖</span>
+      <span><kbd>V</kbd> 第一人稱</span>
+      <span><kbd>P</kbd> 暫停</span>
+      <span class="phone">手機：左邊搖桿移動、右邊拖曳轉視角，請橫著拿</span>
+    </section>
+
+    <footer class="credits">
+      地圖資料 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 貢獻者（ODbL）·
+      3D 校園由 Blender 腳本依 OSM 資料生成 ·
+      人物是虛構的老校友，史實以畫面上的史料卡為準 ·
+      本頁不收集任何資料
+    </footer>
+  </div>
+</main>
+
+<!-- ============ loading ============ -->
+<div id="loading" class="loading" hidden>
+  <div class="loading-box">
+    <p class="kicker">尋跡 1928</p>
+    <p id="loadText">準備中…</p>
+    <div class="bar"><i id="loadBar"></i></div>
+    <div id="loadError" class="load-error" hidden></div>
+  </div>
+</div>
+
+<!-- ============ in the game ============ -->
+<div id="hud" hidden>
+  <div class="objective">
+    <small>目標</small>
+    <b id="objTitle">走到傅鐘</b>
+    <span id="objSub"></span>
+    <span id="objDist" class="dist">— m</span>
+  </div>
+
+  <div class="top-right">
+    <span id="modeBadge" class="badge"></span>
+    <button id="btnMap" class="icon-btn" type="button" title="地圖（M）">地圖<kbd>M</kbd></button>
+    <button id="btnHelp" class="icon-btn" type="button" title="操作說明（H）">說明<kbd>H</kbd></button>
+    <button id="btnPause" class="icon-btn" type="button" title="暫停（P）">暫停<kbd>P</kbd></button>
+  </div>
+
+  <div id="tutorial" class="tutorial" hidden>
+    <div class="tut-head"><span id="tutStep">1 / 4</span><button id="tutSkip" type="button">略過教學</button></div>
+    <b id="tutTitle"></b>
+    <p id="tutText"></p>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <div id="fade" class="fade" hidden><b></b></div>
+
+  <div id="beaconLabel" class="beacon-label" hidden><b>傅鐘</b></div>
+  <div id="edgeArrow" class="edge-arrow" hidden><span class="tip">➤</span><b></b></div>
+  <div id="npcTag" class="npc-tag" hidden>學長</div>
+  <div id="poiTag" class="npc-tag poi" hidden>碑文</div>
+  <canvas id="rewind" class="rewind" hidden></canvas>
+  <div id="talkPrompt" class="talk-prompt" hidden><kbd>E</kbd> 和學長說話</div>
+  <button id="touchTalk" class="touch-talk" type="button" hidden>對話</button>
+
+  <div class="minimap-wrap">
+    <canvas id="minimap" title="點一下放大（M）"></canvas>
+    <small>地圖 · <kbd>M</kbd> 放大</small>
+  </div>
+
+  <div id="stick" class="stick" aria-hidden="true"><i id="stickKnob"></i></div>
+  <div id="debug" class="debug" hidden></div>
+</div>
+
+<!-- the talk -->
+<section id="talk" class="talk" hidden aria-label="對話">
+  <div class="talk-who">
+    <svg viewBox="0 0 120 140" class="portrait" aria-hidden="true">
+      <defs><linearGradient id="pbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3ead6"/><stop offset="1" stop-color="#d9c8a5"/></linearGradient></defs>
+      <rect width="120" height="140" rx="14" fill="url(#pbg)"/>
+      <path d="M18 140c4-30 20-42 42-42s38 12 42 42z" fill="#efe9da" stroke="#c9bea6"/>
+      <path d="M52 99l8 12 8-12" fill="none" stroke="#c9bea6" stroke-width="2"/>
+      <rect x="53" y="80" width="14" height="16" rx="5" fill="#e3b892"/>
+      <ellipse cx="60" cy="60" rx="24" ry="28" fill="#e9c4a2"/>
+      <path d="M35 56c0-20 12-30 26-30s25 9 25 28c-6-9-15-13-27-13-10 0-18 5-24 15z" fill="#1c1916"/>
+      <g fill="none" stroke="#2a2a2a" stroke-width="2.4"><circle cx="50" cy="62" r="7"/><circle cx="70" cy="62" r="7"/><path d="M57 62h6"/></g>
+      <path d="M53 78q7 4 14 0" fill="none" stroke="#8a5a44" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    <div><b id="talkName">學長</b><small id="talkEra"></small></div>
+  </div>
+  <div class="talk-main">
+    <p id="talkBadge" class="talk-badge"></p>
+    <div id="talkLog" class="talk-log" aria-live="polite"></div>
+    <div id="talkChoices" class="talk-choices"></div>
+    <form id="talkForm" class="talk-form" hidden>
+      <input id="talkInput" type="text" maxlength="300" placeholder="跟學長說點什麼…（Enter 送出，Esc 離開）" autocomplete="off">
+      <button id="talkSend" class="btn primary" type="submit">送出</button>
+    </form>
+  </div>
+  <aside id="talkCards" class="talk-cards" aria-label="史料卡"></aside>
+  <button id="talkClose" class="talk-close" type="button" title="離開對話（Esc）">✕</button>
+</section>
+
+<!-- pause -->
+<div id="pause" class="overlay" hidden>
+  <div class="panel menu">
+    <h3>暫停</h3>
+    <button id="menuResume" class="btn primary" type="button">繼續</button>
+    <button id="menuHelp" class="btn" type="button">操作說明</button>
+    <button id="menuRestart" class="btn" type="button">回到校門口重新開始</button>
+    <button id="menuTeleport" class="btn" type="button">傳送（地圖 M）</button>
+    <button id="menuView" class="btn" type="button">切換第一／第三人稱（V）</button>
+    <div class="quality">畫質
+      <button type="button" data-quality="high">高</button>
+      <button type="button" data-quality="medium">中</button>
+      <button type="button" data-quality="low">低</button>
+    </div>
+    <p id="qualityNote" class="record" hidden>細模的貼圖解析度要重新整理網頁才會跟著換。</p>
+    <p id="runRecord" class="record"></p>
+    <button id="menuClearKey" class="btn ghost" type="button" hidden>清除存在這個瀏覽器的 API 金鑰</button>
+    <button id="menuHome" class="btn ghost" type="button">回首頁</button>
+  </div>
+</div>
+
+<!-- help -->
+<div id="help" class="overlay" hidden>
+  <div class="panel help">
+    <h3>操作說明</h3>
+    <table>
+      <tr><th>移動</th><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或方向鍵</td><td class="t">左下搖桿</td></tr>
+      <tr><th>轉視角</th><td>按住滑鼠拖曳；滾輪拉近拉遠。第一人稱：直接移動滑鼠，按住 <kbd>Ctrl</kbd> 叫出游標</td><td class="t">右半邊螢幕拖曳</td></tr>
+      <tr><th>跑步</th><td>按住 <kbd>Shift</kbd>；走在馬路上更快</td><td class="t">搖桿推到底</td></tr>
+      <tr><th>對話、調查、進出建築</th><td><kbd>E</kbd>（文學院、校史館門口可進去）；選項按 <kbd>1</kbd>–<kbd>4</kbd></td><td class="t">點「對話」</td></tr>
+      <tr><th>地圖</th><td><kbd>M</kbd></td><td class="t">點小地圖</td></tr>
+      <tr><th>視角</th><td><kbd>V</kbd> 第一／第三人稱</td><td class="t">暫停選單</td></tr>
+      <tr><th>暫停</th><td><kbd>P</kbd> 或 <kbd>Esc</kbd></td><td class="t">右上「暫停」</td></tr>
+    </table>
+    <p>跟著地上的金色箭頭和天上的光柱走，就會到傅鐘。學長拜託你的事，箭頭也會帶路。</p>
+    <button id="helpClose" class="btn primary" type="button">知道了</button>
+  </div>
+</div>
+
+<!-- the big map -->
+<div id="mapView" class="overlay map-view" hidden>
+  <div class="panel map-panel">
+    <h3><span id="mapTitle">椰林大道一帶</span> <small>點地圖上的位置就傳送過去；按 M 或點外面關閉</small></h3>
+    <div id="mapJump" class="map-jump"></div>
+    <canvas id="bigmap"></canvas>
+    <p class="legend" id="mapLegend"><i class="me"></i>你 <i class="bell"></i>傅鐘 <i class="route"></i>建議路線 <i class="bld"></i>建築 <i class="lawn"></i>草地 <i class="road"></i>道路</p>
+    <p class="legend" id="mapLegendIn" hidden><i class="me"></i>你 <i class="exit"></i>出口（按 E 回到室外） <i class="bld"></i>牆、櫃子</p>
+  </div>
+</div>
+
+<!-- the 碑文 up close -->
+<div id="stele" class="overlay" hidden>
+  <div class="panel plaque" role="dialog" aria-labelledby="steleTitle">
+    <small id="steleTitle">傅鐘旁的碑文</small>
+    <p class="inscription" id="steleText"></p>
+    <p class="sign" id="steleSign"></p>
+    <button id="steleClose" class="btn primary" type="button">記住了</button>
+  </div>
+</div>
+
+<!-- the 文學院 puzzle (puzzle.js) -->
+<div id="puzzle" class="overlay jig" hidden>
+  <div class="jig-wrap" role="dialog" aria-labelledby="jigTitle">
+    <header>
+      <b id="jigTitle">拼回文學院</b>
+      <ul><li>拖動碎片，放到框裡對的位置</li><li>點一下碎片可以轉 90°，要轉正才放得進去</li></ul>
+      <button id="jigClose" class="jig-x" type="button" aria-label="離開">✕</button>
+    </header>
+    <div class="jig-main">
+      <div class="jig-frame"><div id="jigBoard" class="jig-board"></div></div>
+      <aside><h4>拼圖碎片</h4><div id="jigTray" class="jig-tray"></div></aside>
+    </div>
+    <p id="jigStatus" class="jig-status"></p>
+  </div>
+</div>
+
+<!-- 「猶豫的影子」(shadow.js) -->
+<div id="shadow" class="overlay sh" hidden>
+  <div class="sh-wrap" role="dialog" aria-labelledby="shTitle">
+    <header>
+      <b id="shTitle">猶豫的影子</b>
+      <ul id="shRules"></ul>
+      <button id="shClose" class="jig-x" type="button" aria-label="離開">✕</button>
+    </header>
+    <div class="sh-board"><canvas id="shCanvas"></canvas></div>
+    <div id="shQueue" class="sh-queue"></div>
+    <p id="shStatus" class="sh-status"></p>
+    <div class="sh-btns">
+      <button type="button" data-sh="left">←</button><button type="button" data-sh="up">↑</button><button type="button" data-sh="down">↓</button><button type="button" data-sh="right">→</button>
+      <button type="button" data-sh="wait">等一步</button><button type="button" data-sh="restart">重來</button>
+    </div>
+  </div>
+</div>
+
+<!-- the letter he rubbed out (文學院 108, in his time) -->
+<div id="letter" class="overlay letter" hidden>
+  <div class="letter-paper" role="dialog" aria-labelledby="letterTitle">
+    <small id="letterTitle">一張被擦掉的信</small>
+    <div id="letterLines" class="letter-lines"></div>
+    <p id="letterHint" class="letter-hint"></p>
+    <button id="letterClose" class="btn primary" type="button">收好</button>
+  </div>
+</div>
+
+<!-- the end of the 文學院 chapter -->
+<div id="clear" class="overlay clear" hidden>
+  <div class="panel clear-panel" role="dialog" aria-labelledby="clearTitle">
+    <small id="clearSub"></small>
+    <h2 id="clearTitle">通關</h2>
+    <p id="clearText"></p>
+    <button id="clearGo" class="btn primary" type="button">繼續探索</button>
+  </div>
+</div>
+
+<!-- a re-export that broke the Blender export rules -->
+<div id="modelWarn" class="model-warn" hidden role="alert">
+  <b>模型檢查：這次匯出的 ntu.glb 可能有問題</b>
+  <ul></ul>
+  <small>規則見 README「Blender 匯出規則」。網頁還是可以玩，只是位置可能對不上。</small>
+  <button id="modelWarnClose" type="button" aria-label="關閉">✕</button>
+</div>
+
+<div id="rotate" class="rotate">請把手機橫過來玩</div>
+</body>
+</html>

@@ -18,3 +18,14 @@ data/archive/*
 
 .DS_Store
 Thumbs.db
+# 本機原始素材與開發環境
+website/game/*.mp3
+*.glb
+*.blend*
+*.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+website/.cache/
+
