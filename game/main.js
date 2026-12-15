@@ -1,3 +1,5 @@
+import {content} from './content.js';
+const {drivers,dance}=content;
 import {achievements} from './achievements.js';
 import {libraryMeeting} from './libraryMeeting.js';
 import {soundtrack} from './score.js';
@@ -509,23 +511,23 @@ function boardTruck(){
   $('talkPrompt').hidden=$('touchTalk').hidden=true;
   $('talk').hidden=false;
   $('talk').classList.remove('ai');
-  $('talkName').textContent=fleet.second?'二號車・阿颱':'一號車・阿風';
-  $('talkEra').textContent='椰林大道';
-  $('talkBadge').textContent='隨車對話';
+  $('talkName').textContent=fleet.second?drivers.second:drivers.first;
+  $('talkEra').textContent=drivers.area;
+  $('talkBadge').textContent=drivers.badge;
   $('talkLog').replaceChildren();
   $('talkCards').hidden=true;
   $('talkLog').parentElement.style.gridColumn=innerWidth<=760&&innerHeight>520?'1':'2 / -1';
   talkInput(false);
-  if(fleet.second)addLine('npc',fleet.driving?'副駕這邊風景也挺好的！你要繼續開，還是換我開回去找阿風？':'我是阿颱。前面一號車是阿風，我們倆湊一塊，剛好就是「颱風」！這趟要去宜蘭放探空氣球，看看邊界層。');
-  else addLine('npc','坐穩囉！我們先繞一趟校園接同學，等一下要去宜蘭放探空氣球，看看今天的邊界層有多厚。');
+  if(fleet.second)addLine('npc',fleet.driving?drivers.passenger:drivers.tai);
+  else addLine('npc',drivers.feng);
   driverChoices();
 }
 function driverChoices(){
   showChoices({choices:[
-    {label:'氣球能看見什麼？',ride:'balloon'},
-    {label:'你遇過最難忘的颱風天呢？',ride:'storm'},
-    fleet.second ? {label:fleet.driving?'阿颱，換你開回去找阿風吧！':'我也可以當車手嗎？',ride:'swap'}
-      : {label:'你現在想看什麼天氣？',ride:'rain'}
+    {label:drivers.balloonQuestion,ride:'balloon'},
+    {label:drivers.stormQuestion,ride:'storm'},
+    fleet.second ? {label:fleet.driving?drivers.swapBack:drivers.swap,ride:'swap'}
+      : {label:drivers.rainQuestion,ride:'rain'}
   ]});
 }
 function driverReply(c){
@@ -537,14 +539,14 @@ function driverReply(c){
   }
   if(c.ride==='rain' && !fleet.second){
     S.weatherKnown=true;
-    addLine('npc','我啊，突然很想看一場雨。試著按一下 T，讓烏雲飄過來吧！再按一次，天就晴了。');
-    addLine('sys','已學會天氣控制。');
-    showChoices({choices:[{label:'好啊，我試試看！',end:true}]});
+    addLine('npc',drivers.rain);
+    addLine('sys',drivers.learned);
+    showChoices({choices:[{label:drivers.accept,end:true}]});
     return;
   }
   addLine('npc',c.ride==='storm'
-    ?'有一回颱風來，外頭雨下得連對面都看不見，系館門口也淹水了。我們窩在大氣系館裡，收音機一邊沙沙響、一邊報颱風位置。剛好泡麵泡好，掀開蓋子那一刻……哇，真爽！'
-    :'氣球底下掛著探空儀，一路把溫度、濕度和風傳回來。白天太陽把地面曬熱，近地面的空氣就翻攪起來。我們想知道，宜蘭的海風進來以後，這一層會有什麼變化。');
+    ?drivers.storm
+    :drivers.balloon);
   driverChoices();
 }
 function getOff(){
@@ -1388,12 +1390,12 @@ function danceObjective(){
 }
 function dancerChoices(){
   const choices=[];
-  if(S.dance==='new') choices.push({label:'您在做什麼呀？',dance:'intro'});
-  if(S.dance==='memory') choices.push({label:'那天有留下照片嗎？',dance:'ask'});
-  if(S.dance==='offered') choices.push({label:'好啊，我幫您找。',dance:'accept'});
-  if(S.dance==='asked' && !S.hasPhoto) choices.push({label:'還記得在哪一排嗎？',dance:'clue'});
-  if(S.hasPhoto && S.dance!=='done') choices.push({label:'把舞會照片交給他',dance:'thanks'});
-  choices.push({label:'可以教我跳嗎？',dance:'step'},{label:'再見',end:true});
+  if(S.dance==='new') choices.push({label:dance.introQuestion,dance:'intro'});
+  if(S.dance==='memory') choices.push({label:dance.askQuestion,dance:'ask'});
+  if(S.dance==='offered') choices.push({label:dance.acceptQuestion,dance:'accept'});
+  if(S.dance==='asked' && !S.hasPhoto) choices.push({label:dance.clueQuestion,dance:'clue'});
+  if(S.hasPhoto && S.dance!=='done') choices.push({label:dance.thanksQuestion,dance:'thanks'});
+  choices.push({label:dance.stepQuestion,dance:'step'},{label:dance.bye,end:true});
   showChoices({choices});
 }
 function dancerReply(c){
@@ -1406,7 +1408,7 @@ function dancerReply(c){
     S.dance='offered';
   } else if(c.dance==='accept'){
     S.dance='asked';
-    line=S.hasPhoto?'你手裡那張……可以讓我看看嗎？':danceLines.clue;
+    line=S.hasPhoto?dance.photo:danceLines.clue;
   } else if(c.dance==='thanks'){
     if(!S.hasPhoto || S.dance==='done')return;
     S.dance='done';
@@ -1427,14 +1429,14 @@ function talkDancer(){
   const ai=S.entry==='ai';
   $('talk').classList.toggle('ai',ai);
   dancerPortrait(true);
-  $('talkName').textContent='跳舞的校友';
-  $('talkEra').textContent='椰林大道';
+  $('talkName').textContent=dance.name;
+  $('talkEra').textContent=dance.area;
   $('talkBadge').textContent=ai?'AI 角色 · 由 Claude 即時生成，可能出錯':'劇本對話';
   $('talkLog').replaceChildren();$('talkCards').replaceChildren();
   if(S.hasPhoto && S.dance!=='done' && innerWidth>760 && innerHeight>520){
     const print=new Image();
     print.src=new URL('./dance.webp',import.meta.url).href;
-    print.alt='椰林大道上的舞會';
+    print.alt=dance.photoAlt;
     print.style.cssText='width:100%;height:100%;object-fit:contain';
     $('talkCards').append(print);
   } else {
@@ -1443,7 +1445,7 @@ function talkDancer(){
     $('talkCards').hidden=true;
   }
   if(ai) dancerChat ??= new Chat({apiKey:savedKey(),model:savedModel(),system:''});
-  addLine('npc',S.dance==='done'?danceLines.step:S.dance==='asked'?'又見面啦！有找到那張照片嗎？':S.dance==='memory'?danceLines.intro:S.dance==='offered'?danceLines.ask:'一、二、三……哎呀，又慢了一拍！');
+  addLine('npc',S.dance==='done'?danceLines.step:S.dance==='asked'?dance.again:S.dance==='memory'?danceLines.intro:S.dance==='offered'?danceLines.ask:dance.welcome);
   dancerChoices();
   talkInput(ai);
 }
@@ -2035,7 +2037,7 @@ function talkWho() {
   return { npc, goal: talkGoal, grid, y: undefined, inside: false };
 }
 // his three lines about the old library: one at random first, the others if they ask
-const HFACTS = [{ id: 'h1929', label: '這棟樓是什麼時候蓋的？' }, { id: 'hAdd', label: '這棟樓後來有改過嗎？' }, { id: 'hMove', label: '這裡以前就是圖書館嗎？' }];
+const HFACTS = content.quiz;
 // where a talk picks up, by how far the errand has got
 const OPENING = { none: 'start', given: 'remind', read: 'answer', done: 'menu' };
 function openTalk() {
@@ -2070,7 +2072,7 @@ function openTalk() {
     const past = who.room.era === 'past';
     if (past) showNode(S.hist === 'pastDone' ? 'pAgain' : 'p1');
     else if (S.hist === 'go') {
-      addLine('npc', S.heard.size ? '還想聽？' : '你來啦！這裡我可熟了，以前天天泡在這。');
+      addLine('npc', S.heard.size ? content.greetings.more : content.greetings.first);
       const left = HFACTS.filter(f => !S.heard.has(f.id));
       showNode(left.length ? left[Math.floor(Math.random() * left.length)].id : 'hOffer');
     } else if (S.hist === 'book' || S.hist === 'pastDone') showNode('hBook');
@@ -2185,9 +2187,9 @@ function endTalk() {
   if(driver){
     stopTalk();controls.clear();canvas.focus();
     controls.enabled=fleet.driving;
-    toast(fleet.driving?'阿颱「可以啊，換你開！我坐副駕。」　W 前進，按住 Shift 從 100 加速到 150 km/h，放開就會減速。'
-      :fleet.second && fleet.mode==='return'?'阿颱「換我來，咱們慢慢跟上阿風！」'
-      :'按 E 下車。',5);
+    toast(fleet.driving?drivers.driving
+      :fleet.second && fleet.mode==='return'?drivers.returning
+      :drivers.parked,5);
     return;
   }
   if(withDancer){stopTalk();canvas.focus();return;}
@@ -2289,7 +2291,7 @@ function showChoices(node) {
   // in the AI talk, a scripted exchange hands back to the text box once the errand is settled
   if (S.entry === 'ai' && (talkNode === 'half' || talkNode === 'remind')) { talkInput(true); return; }
   const list = node.end ? [{ label: '結束對話', end: true }]
-    : node.hist === true ? [...HFACTS.filter(f => !S.heard.has(f.id)).map(f => ({ label: f.label, next: f.id })), { label: '嗯。然後呢？', next: 'hOffer' }]
+    : node.hist === true ? [...HFACTS.filter(f => !S.heard.has(f.id)).map(f => ({ label: f.label, next: f.id })), { label: content.greetings.next, next: 'hOffer' }]
       : node.choices.filter(c => !c.when || c.when === S.quest);
   list.forEach((c, n) => {
     const b = document.createElement('button');
@@ -2342,8 +2344,8 @@ $('talkForm').addEventListener('submit', async e => {
   let got = '';
   try {
     if(active===dancerChat){
-      const state={new:'尚未委託',memory:'已談起往日舞會',offered:'已提起照片，等玩家答覆',asked:'玩家已答應幫忙',done:'已收到照片並道謝'}[S.dance];
-      active.system=(await persona)+'\n進度為「'+state+'」。'+(S.hasPhoto && S.dance!=='done'?'玩家已拾得照片，尚未交給你。':'');
+      const state={new:dance.newState,memory:dance.memoryState,offered:dance.offeredState,asked:dance.askedState,done:dance.doneState}[S.dance];
+      active.system=persona+'\n進度為「'+state+'」。'+(S.hasPhoto && S.dance!=='done'?dance.hasPhoto:'');
       if(request.signal.aborted)return;
     }
     const r = await active.send(text, {

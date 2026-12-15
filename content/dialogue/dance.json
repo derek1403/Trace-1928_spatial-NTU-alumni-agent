@@ -1,0 +1,21 @@
+{
+  "introQuestion": "您在做什麼呀？",
+  "askQuestion": "那天有留下照片嗎？",
+  "acceptQuestion": "好啊，我幫您找。",
+  "clueQuestion": "還記得在哪一排嗎？",
+  "thanksQuestion": "把舞會照片交給他",
+  "stepQuestion": "可以教我跳嗎？",
+  "bye": "再見",
+  "photo": "你手裡那張……可以讓我看看嗎？",
+  "name": "跳舞的校友",
+  "area": "椰林大道",
+  "photoAlt": "椰林大道上的舞會",
+  "again": "又見面啦！有找到那張照片嗎？",
+  "welcome": "一、二、三……哎呀，又慢了一拍！",
+  "newState": "尚未委託",
+  "memoryState": "已談起往日舞會",
+  "offeredState": "已提起照片，等玩家答覆",
+  "askedState": "玩家已答應幫忙",
+  "doneState": "已收到照片並道謝",
+  "hasPhoto": "玩家已拾得照片，尚未交給你。"
+}

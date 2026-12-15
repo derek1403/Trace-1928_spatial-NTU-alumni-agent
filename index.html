@@ -14,7 +14,15 @@
 <script type="importmap">
   { "imports": { "three": "./game/vendor/three/three.module.js", "three/addons/": "./game/vendor/three/addons/" } }
 </script>
-<script type="module" src="game/main.js"></script>
+<script type="module">
+if(location.protocol!=='file:') import('./game/main.js').catch(error=>{
+  console.error(error);
+  const notice=document.createElement('p');
+  notice.style.cssText='position:fixed;inset:12% 8% auto;z-index:99999;background:#fff;color:#502020;padding:24px';
+  notice.textContent='遊戲載入失敗，請重新整理或檢查內容檔。'+error.message;
+  document.body.append(notice);
+});
+</script>
 </head>
 <body>
 

@@ -1,0 +1,19 @@
+{
+  "senior": "npc/bell_senior/persona.md",
+  "rules": "npc/bell_senior/rules.md",
+  "profile": "npc/bell_senior/profile.json",
+  "dancer": "npc/dancer/persona.md",
+  "bell": "history/fuzhong.json",
+  "library": "history/old_library.json",
+  "bellTalk": "dialogue/bellTalk.json",
+  "libTalk": "dialogue/libTalk.json",
+  "litTalk": "dialogue/litTalk.json",
+  "quiz": "dialogue/libraryQuestions.json",
+  "tasks": "quests/route.json",
+  "campus": "quests/campus.json",
+  "meeting": "dialogue/libraryMeeting.json",
+  "drivers": "dialogue/drivers.json",
+  "dance": "dialogue/dance.json",
+  "greetings": "dialogue/libraryGreetings.json",
+  "danceLines": "dialogue/dancerReplies.json"
+}

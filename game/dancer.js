@@ -1,3 +1,4 @@
+import {content} from './content.js';
 const portrait = document.querySelector('.talk-who svg');
 const original = portrait.innerHTML;
 const hat = `<rect width="120" height="140" rx="14" fill="#e9debf"/>
@@ -16,13 +17,5 @@ export function dancerPortrait(on){
   input.value='';
   input.placeholder=on?'跟校友聊聊…（Enter 送出，Esc 離開）':'跟學長說點什麼…（Enter 送出，Esc 離開）';
 }
-export const persona=fetch(new URL('./dancer.md',import.meta.url))
-  .then(r=>{if(!r.ok)throw Error('profile');return r.text();})
-  .catch(()=> '你是臺大椰林大道上跳舞的老校友，懷念年輕時與同學牽手圍圈跳舞。用繁體中文簡短回答。');
-export const danceLines={
-  intro:'我在跳舞呀！以前我們手牽著手，圍成好大一圈。我一踩錯拍，整圈人都笑彎了腰。真懷念啊。',
-  ask:'那天有人拍了一張照片。我把它夾在舊總圖的書裡，後來書架倒了，就再也沒見過它。你願意幫我找找嗎？',
-  clue:'記得是舊總圖西南角那排。那時候，大家都愛坐窗邊，只有我老往書架那頭跑。',
-  thanks:'謝謝你！瞧，左邊那個慢了半拍的，就是我。連旁邊的人都在等我換腳呢！',
-  step:'來，把手舉高。一、二、三，換腳！慢了一拍也沒關係，我等你。',
-};
+export const persona=content.dancer;
+export const danceLines=content.danceLines;
