@@ -59,4 +59,4 @@ py -3 -X utf8 tools/validate.py
 py -3 -X utf8 tools/smoke.py
 ```
 
-修改內容後要重新整理並開一段新對話。若開發版有變、預覽版沒變，請重新打包。若預覽版有變、正式站沒變，請對照 web-release 的提交與 Cloudflare 的 Production 版本。舊的 game/dancer.md 已移至 content/npc/dancer/persona.md。早期 agents/ 和 data/corpus/ 並未自動匯入遊戲。
+修改內容後要重新整理並開一段新對話。若開發版有變、預覽版沒變，請重新打包。若預覽版有變、正式站沒變，請對照 web-release 的提交與 Cloudflare 的 Production 版本。舊的 game/dancer.md 已移至 content/npc/dancer/persona.md。[早期原型](../99_Archive/) 的 agents/ 和 data/corpus/ 並未自動匯入遊戲。
